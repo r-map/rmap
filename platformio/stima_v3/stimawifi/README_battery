@@ -1,0 +1,53 @@
+Alimentazione a batteria di una stazione configurata come Satellite
+
+Gestione dell'autodiagnostica con il monitoraggio delle batterie https://github.com/tomgrant/esp32-battery-monitoring
+
+Con 2×AA e una misura una volta all'ora, puoi fare una soluzione molto
+parsimoniosa.
+
+Se le AA sono alcaline, hai circa 3,0 V a batterie nuove e puoi
+scendere progressivamente verso ~2,0–2,2 V.
+
+Non terrei il partitore sempre collegato. Lo alimenterei solo durante
+la misura.L'ESP32 si sveglia ogni ora dal deep sleep, abilita il
+partitore, aspetta qualche millisecondo, misura la tensione e poi lo
+disabilita.
+
+Con 100 kΩ + 100 kΩ, a 3 V il partitore assorbe:
+
+3 V / 200 kΩ = 15 µA
+
+Ma siccome lo attivi solo per, diciamo, 10 ms ogni ora, il consumo
+medio è praticamente trascurabile:
+
+15 µA × 10 ms / 3600 s ≈ 0,000042 µA
+
+Quindi il partitore non sarà praticamente lui a determinare la durata
+delle batterie.
+
+E' possibile utilizzare il circuito di figura nel file batterypowerdetection.png
+
+ESP32-C deve essere alimentato tra 3.0V-3.6V
+le batterie alcaline AA sono scariche a 1.2V quindi due batterie no buono
+
+lo stabilizzatore usato da Wemos
+https://www.adrirobot.it/wp-content/uploads/2023/10/ME6211-High_Speed_LDO_Regulators.pdf
+Absolute Maximum Ratings Input Voltage VIN 6.5V
+Low Power Consumption: 30uA
+
+se il consumo totale in deep sleep è 100uA 3 batterie AA da 3Ah (le scadenti sono meno di 2Ah)
+dovrebbero durare 3,5 anni circa
+
+Batterie Alcaline Duracell AA LR6 MN1500 Plus Power Capacità	2,7Ah
+
+Regolatori di tensione consigliati
+
+    MCP1825 / MCP1802: Ottimi regolatori LDO con correnti di riposo bassissime (nell'ordine dei microampere).
+    HT7333: Un classico intramontabile per progetti a batteria, con un consumo a riposo di circa 4 µA.
+    TPS62740: Un convertitore DC-DC buck ad altissima efficienza per bassi carichi, ideale se parti da tensioni superiori (es. batterie litio o 5V) pur mantenendo correnti di riposo inferiori a 360 nA.
+
+TOGLIERE IL LED !
+
+Vedi:
+https://esp32.com/viewtopic.php?t=30927
+
