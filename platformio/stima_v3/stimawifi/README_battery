@@ -51,3 +51,10 @@ TOGLIERE IL LED !
 Vedi:
 https://esp32.com/viewtopic.php?t=30927
 
+Se invece si vogliono utilizzare batterie ricaricabili bisogna pensare
+a un circuito di protezione delle batterie stesse:
+https://www.ablic.com/en/semicon/products/power-management-ic/lithium-ion-battery-protection-ic/intro/detail/#section04-1
+
+Se si vogliono ricaricaricare le batterie con un sistema a pannello
+fotovoltaico bisogna inserire un regolatore di carica preferibilmente
+MPPT
