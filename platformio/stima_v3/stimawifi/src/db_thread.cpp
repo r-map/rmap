@@ -308,7 +308,7 @@ bool dbThread::recovery(){
 
   struct tm dtend = {0};
   if (strptime(rpcrecovery.dtend, "%Y-%m-%dT%H:%M:%S", &dtend) == NULL) return false;  
-  time_t end = mktime(&dtstart);               // 0 is for missed parameter
+  time_t end = mktime(&dtend);                 // 0 is for missed parameter
 
   // send not sended messages only; is default for DB so it is a noop
   if (start == 0 and end == 0) return true;

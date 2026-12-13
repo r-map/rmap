@@ -186,13 +186,18 @@ static void OnDataRecv(const esp_now_recv_info_t *esp_now_info, const uint8_t *i
   //		  esp_now_info->src_addr[3], esp_now_info->src_addr[4], esp_now_info->src_addr[5]);
   //nowSatThread::global_data->logger->notice(F("nowsat Bytes received: %d"),len);
 
- 
+  if (nowSatThread::global_data == nullptr ||
+      esp_now_info == nullptr || esp_now_info->rx_ctrl == nullptr ||
+      incomingData == nullptr || len < static_cast<int>(sizeof(uint16_t))) {
+    return;
+  }
+
   int rssi=esp_now_info->rx_ctrl->rssi;
   frtosLog.notice(F("WiFi signal strength (RSSI): %d dBm"),rssi);
 
   if (rssi < 0 ) {
     if (nowSatThread::global_data->status->nowsat.rssi != ok && rssi > RSSILIMIT + 5) {
-      nowSatThread::global_data->status->nowsat.rssi == ok;
+      nowSatThread::global_data->status->nowsat.rssi = ok;
     } else if (nowSatThread::global_data->status->nowsat.rssi != error && rssi < RSSILIMIT -5) {
       nowSatThread::global_data->status->nowsat.rssi = error;
     }
@@ -204,6 +209,9 @@ static void OnDataRecv(const esp_now_recv_info_t *esp_now_info, const uint8_t *i
   if (type == 0) {
     //nowSatThread::global_data->logger->notice("nowsat Richiesta di pairing ricevuta");
     message_pair_crc incomingMessage;
+    if (len != static_cast<int>(sizeof(incomingMessage))) {
+      return;
+    }
     memcpy(&incomingMessage, incomingData, len);
 
     uint8_t crc = esp_rom_crc8_le(0, (const uint8_t*)&incomingMessage.message, sizeof(incomingMessage.message));
@@ -252,6 +260,9 @@ static void OnDataRecv(const esp_now_recv_info_t *esp_now_info, const uint8_t *i
   } else if (type == 2 ) {
     //nowSatThread::global_data->logger->notice("nowsat ACK al broadcast ricevuta");
     message_pair_crc incomingMessage;
+    if (len != static_cast<int>(sizeof(incomingMessage))) {
+      return;
+    }
     memcpy(&incomingMessage, incomingData, len);
     uint8_t crc = esp_rom_crc8_le(0, (const uint8_t*)&incomingMessage.message, sizeof(incomingMessage.message));
     if (crc != incomingMessage.crc){
@@ -311,6 +322,9 @@ static void OnDataRecv(const esp_now_recv_info_t *esp_now_info, const uint8_t *i
   } else if (type == 3 ) {
     //nowSatThread::global_data->logger->notice("nowsat ACK ai dati ricevuta");
     message_pair_crc incomingMessage;
+    if (len != static_cast<int>(sizeof(incomingMessage))) {
+      return;
+    }
     memcpy(&incomingMessage, incomingData, len);
     uint8_t crc = esp_rom_crc8_le(0, (const uint8_t*)&incomingMessage.message, sizeof(incomingMessage.message));
     if (crc != incomingMessage.crc){
