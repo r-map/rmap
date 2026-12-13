@@ -104,67 +104,77 @@ void measureThread::enqueueMqttMessage(uint8_t i ) {
       continue;
     }
         
-    strcpy(mqtt_message.topic,"1/");
-    strcat(mqtt_message.topic,data->station->mqttrootpath);
-    strcat(mqtt_message.topic,"/");
-    strcat(mqtt_message.topic,data->station->user);
-
+    int topic_length;
     if (strcmp(data->station->ident,"") == 0){
-      strcat(mqtt_message.topic,"//");
-      strcat(mqtt_message.topic,data->station->longitude);
-      strcat(mqtt_message.topic,",");
-      strcat(mqtt_message.topic,data->station->latitude);
-      strcat(mqtt_message.topic,"/");
-      data->status->geodef=ok;
-    } else if (abs(now()-data->georef->timestamp) < (data->station->sampletime/2)) {
-      data->georef->mutex->Lock();
-      strcat(mqtt_message.topic,"/");
-      strcat(mqtt_message.topic,data->station->ident);
-      strcat(mqtt_message.topic,"/");
-      strcat(mqtt_message.topic,data->georef->lon);
-      strcat(mqtt_message.topic,",");
-      strcat(mqtt_message.topic,data->georef->lat);
-      strcat(mqtt_message.topic,"/");
-      data->georef->mutex->Unlock();      
+      topic_length = snprintf(mqtt_message.topic, sizeof(mqtt_message.topic),
+                              "1/%s/%s//%s,%s/%s/%s/%s/%s",
+                              data->station->mqttrootpath, data->station->user,
+                              data->station->longitude, data->station->latitude,
+                              data->station->network, data->sensors[i].timerange,
+                              data->sensors[i].level, pair.key().c_str());
       data->status->geodef=ok;
     } else {
-      data->logger->error(F("measure georef undefined"));
-      data->status->geodef=error;      
-      return;
-    }
-      
-    strcat(mqtt_message.topic,data->station->network);
-    strcat(mqtt_message.topic,"/");
-    strcat(mqtt_message.topic,data->sensors[i].timerange);
-    strcat(mqtt_message.topic,"/");
-    strcat(mqtt_message.topic,data->sensors[i].level);
-    strcat(mqtt_message.topic,"/");
-    strcat(mqtt_message.topic,pair.key().c_str());
-
-    strcpy(mqtt_message.payload,"{\"v\":");
-    char value[33];
-    itoa(pair.value().as<uint32_t>(),value,10);
-    strcat(mqtt_message.payload,value);
-    if (timeStatus() == timeSet){
-      char jsontime[30];
-      time_t messagetime;
-      if(data->station->nowsat){
-	// if station type is espnow satellite compute report time as approximation
-	time_t counter = ((now() + (data->station->sampletime/2)) / data->station->sampletime);
-	messagetime = counter * data->station->sampletime;
-      }else{
-	messagetime=now();
+      char longitude[sizeof(data->georef->lon)];
+      char latitude[sizeof(data->georef->lat)];
+      data->georef->mutex->Lock();
+      const bool georef_recent =
+          abs(now() - data->georef->timestamp) < (data->station->sampletime / 2);
+      if (georef_recent) {
+        memcpy(longitude, data->georef->lon, sizeof(longitude));
+        memcpy(latitude, data->georef->lat, sizeof(latitude));
       }
-      snprintf(jsontime,30,",\"t\":\"%04u-%02u-%02uT%02u:%02u:%02u\"}",
-	       year(messagetime), month(messagetime), day(messagetime),
-	       hour(messagetime), minute(messagetime), second(messagetime));
-      strcat(mqtt_message.payload,jsontime);
-    }else{
-      data->logger->error(F("measure time not set or needs sync"));
-      strcat(mqtt_message.payload,"}");
+      data->georef->mutex->Unlock();
+      if (!georef_recent) {
+        data->logger->error(F("measure georef undefined"));
+        data->status->geodef=error;
+        return;
+      }
+      topic_length = snprintf(mqtt_message.topic, sizeof(mqtt_message.topic),
+                              "1/%s/%s/%s/%s,%s/%s/%s/%s/%s",
+                              data->station->mqttrootpath, data->station->user,
+                              data->station->ident, longitude, latitude,
+                              data->station->network, data->sensors[i].timerange,
+                              data->sensors[i].level, pair.key().c_str());
+      data->status->geodef=ok;
+    }
+    if (topic_length < 0 ||
+        static_cast<size_t>(topic_length) >= sizeof(mqtt_message.topic)) {
+      data->logger->error(F("measure MQTT topic exceeds buffer"));
       return;
     }
 
+    if (timeStatus() != timeSet) {
+      data->logger->error(F("measure time not set or needs sync"));
+      return;
+    }
+
+    char value[MQTT_MESSAGE_LENGTH];
+    const size_t value_length = serializeJson(pair.value(), value, sizeof(value));
+    if (value_length == 0 || value_length >= sizeof(value)) {
+      data->logger->error(F("measure JSON value exceeds buffer"));
+      return;
+    }
+
+    time_t messagetime = now();
+    if (data->station->nowsat) {
+      if (data->station->sampletime <= 0) {
+        data->logger->error(F("measure invalid sample time"));
+        return;
+      }
+      // if station type is espnow satellite compute report time as approximation
+      time_t counter = ((now() + (data->station->sampletime/2)) / data->station->sampletime);
+      messagetime = counter * data->station->sampletime;
+    }
+    const int payload_length = snprintf(
+        mqtt_message.payload, sizeof(mqtt_message.payload),
+        "{\"v\":%s,\"t\":\"%04u-%02u-%02uT%02u:%02u:%02u\"}",
+        value, year(messagetime), month(messagetime), day(messagetime),
+        hour(messagetime), minute(messagetime), second(messagetime));
+    if (payload_length < 0 ||
+        static_cast<size_t>(payload_length) >= sizeof(mqtt_message.payload)) {
+      data->logger->error(F("measure MQTT payload exceeds buffer"));
+      return;
+    }
 
     // if there are enough space left on the publish queue send it
     if (data->mqttqueue->NumSpacesLeft() > QUEUE_SPACELEFT_MEASURE){

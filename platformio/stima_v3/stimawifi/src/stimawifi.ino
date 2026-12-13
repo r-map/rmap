@@ -352,15 +352,47 @@ String Json(){
 // everything do not work for a mixed protocol not admitted by browser (http/https)
 // getting coordinate from phone is enabled by https only protocol
 // ESP support http only protocol (not full true...  but not easy)
+static bool copyStringToBuffer(char* destination, size_t destinationSize, const char* source) {
+  if (destination == nullptr || source == nullptr || destinationSize == 0) {
+    return false;
+  }
+  const size_t sourceLength = strlen(source);
+  if (sourceLength >= destinationSize) {
+    return false;
+  }
+  memcpy(destination, source, sourceLength + 1);
+  return true;
+}
+
 String Geo(){
   if (webserver.method() == HTTP_GET){
     frtosLog.notice(F("geo get N arguments: %d"),webserver.args());
-    georef.mutex->Lock();
+    char latitude[sizeof(georef.lat)] = {};
+    char longitude[sizeof(georef.lon)] = {};
+    bool haveLatitude = false;
+    bool haveLongitude = false;
     for (uint8_t i = 0; i < webserver.args(); i++) {
       frtosLog.notice(F("geo get argument %s: %s"),webserver.argName(i),webserver.arg(i));
-      if (strcmp(webserver.argName(i).c_str(),"lat") == 0) strcpy(georef.lat,webserver.arg(i).c_str());
-      if (strcmp(webserver.argName(i).c_str(),"lon") == 0) strcpy(georef.lon,webserver.arg(i).c_str());
+      const String value = webserver.arg(i);
+      if (strcmp(webserver.argName(i).c_str(),"lat") == 0) {
+        if (!copyStringToBuffer(latitude, sizeof(latitude), value.c_str())) {
+          return "KO";
+        }
+        haveLatitude = true;
+      } else if (strcmp(webserver.argName(i).c_str(),"lon") == 0) {
+        if (!copyStringToBuffer(longitude, sizeof(longitude), value.c_str())) {
+          return "KO";
+        }
+        haveLongitude = true;
+      }
     }
+    if (!haveLatitude || !haveLongitude) {
+      return "KO";
+    }
+
+    georef.mutex->Lock();
+    memcpy(georef.lat, latitude, sizeof(georef.lat));
+    memcpy(georef.lon, longitude, sizeof(georef.lon));
     georef.timestamp=now();
     georef.mutex->Unlock();
 
@@ -695,6 +727,7 @@ int  rmap_config(const String payload){
   bool status_board_espnow = false;
   bool status_board_tcpip = false;
   bool status_sensors = false;
+  bool status_constantdata = true;
   int status = 0;
   measure_data.sensors_count=0;
   station.constantdata_count=0;
@@ -843,6 +876,11 @@ int  rmap_config(const String payload){
 	if  (element["model"] == "stations.stationconstantdata"){
 	  if (element["fields"]["active"]){
 	    frtosLog.notice(F("station constant data found!"));
+	    if (station.constantdata_count >= MAX_CONSTANTDATA_COUNT) {
+	      frtosLog.error(F("too many station constant data entries"));
+	      status_constantdata = false;
+	      continue;
+	    }
 	    char btable[7];
 	    strncpy (btable, element["fields"]["btable"].as< const char*>(),6);
 	    btable[6]='\0';
@@ -867,10 +905,12 @@ int  rmap_config(const String payload){
 	delay(5000);
       } else {
       
-	status = (int)!(status_station && status_board
-			&& (status_board_mqtt || status_board_espnow)
-			&& (status_board_tcpip|| status_board_espnow)
-			&& status_board_espnow ? status_sensors: true);    // master board can have no sensors
+	status = status_constantdata
+	    ? (int)!(status_station && status_board
+		    && (status_board_mqtt || status_board_espnow)
+		    && (status_board_tcpip|| status_board_espnow)
+		    && status_board_espnow ? status_sensors: true)
+	    : 3;    // master board can have no sensors
 	//Variable 'status' is reassigned a value before the old one has been used.
       }
     } else {
@@ -902,11 +942,31 @@ void readconfig() {
       if (!error) {
 	//json.printTo(Serial);
 	
-	if (doc.containsKey("rmap_server")) strcpy(station.server, doc["rmap_server"]);
-	if (doc.containsKey("rmap_user")) strcpy(station.user, doc["rmap_user"]);
-	if (doc.containsKey("rmap_password")) strcpy(station.password, doc["rmap_password"]);
-	if (doc.containsKey("rmap_stationslug")) strcpy(station.stationslug, doc["rmap_stationslug"]);
-	if (doc.containsKey("rmap_boardslug")) strcpy(station.boardslug, doc["rmap_boardslug"]);
+	if (doc.containsKey("rmap_server") &&
+	    !copyStringToBuffer(station.server, sizeof(station.server),
+	                        doc["rmap_server"].as<const char*>())) {
+	  frtosLog.error(F("invalid rmap_server in local config"));
+	}
+	if (doc.containsKey("rmap_user") &&
+	    !copyStringToBuffer(station.user, sizeof(station.user),
+	                        doc["rmap_user"].as<const char*>())) {
+	  frtosLog.error(F("invalid rmap_user in local config"));
+	}
+	if (doc.containsKey("rmap_password") &&
+	    !copyStringToBuffer(station.password, sizeof(station.password),
+	                        doc["rmap_password"].as<const char*>())) {
+	  frtosLog.error(F("invalid rmap_password in local config"));
+	}
+	if (doc.containsKey("rmap_stationslug") &&
+	    !copyStringToBuffer(station.stationslug, sizeof(station.stationslug),
+	                        doc["rmap_stationslug"].as<const char*>())) {
+	  frtosLog.error(F("invalid rmap_stationslug in local config"));
+	}
+	if (doc.containsKey("rmap_boardslug") &&
+	    !copyStringToBuffer(station.boardslug, sizeof(station.boardslug),
+	                        doc["rmap_boardslug"].as<const char*>())) {
+	  frtosLog.error(F("invalid rmap_boardslug in local config"));
+	}
 	
 	frtosLog.notice(F("loaded config parameter:"));
 	frtosLog.notice(F("server: %s"),station.server);
@@ -1650,22 +1710,35 @@ void setup_master() {
   frtosLog.notice("stack setup2: %d",uxTaskGetStackHighWaterMark(NULL));
 
   if (shouldSaveConfig){
-    //read updated parameters
-    strcpy(station.server, custom_rmap_server.getValue());
-    strcpy(station.user, custom_rmap_user.getValue());
-    strcpy(station.password, custom_rmap_password.getValue());
-    strcpy(station.stationslug, custom_rmap_stationslug.getValue());
-    strcpy(station.boardslug, custom_rmap_boardslug.getValue());
-
-    writeconfig();
-    if (oledpresent) {
-      LockGuard guard(i2cmutex);
-      u8g2->clearBuffer();
-      u8g2->setCursor(0, 1*CH); 
-      u8g2->print(F("NEW configuration"));
-      u8g2->setCursor(0, 2*CH); 
-      u8g2->print(F("saved"));
-      u8g2->sendBuffer();
+    char server[sizeof(station.server)] = {};
+    char user[sizeof(station.user)] = {};
+    char password[sizeof(station.password)] = {};
+    char stationslug[sizeof(station.stationslug)] = {};
+    char boardslug[sizeof(station.boardslug)] = {};
+    const bool valid_config =
+        copyStringToBuffer(server, sizeof(server), custom_rmap_server.getValue()) &&
+        copyStringToBuffer(user, sizeof(user), custom_rmap_user.getValue()) &&
+        copyStringToBuffer(password, sizeof(password), custom_rmap_password.getValue()) &&
+        copyStringToBuffer(stationslug, sizeof(stationslug), custom_rmap_stationslug.getValue()) &&
+        copyStringToBuffer(boardslug, sizeof(boardslug), custom_rmap_boardslug.getValue());
+    if (!valid_config) {
+      frtosLog.error(F("WiFi configuration field exceeds its buffer"));
+    } else {
+      memcpy(station.server, server, strlen(server) + 1);
+      memcpy(station.user, user, strlen(user) + 1);
+      memcpy(station.password, password, strlen(password) + 1);
+      memcpy(station.stationslug, stationslug, strlen(stationslug) + 1);
+      memcpy(station.boardslug, boardslug, strlen(boardslug) + 1);
+      writeconfig();
+      if (oledpresent) {
+        LockGuard guard(i2cmutex);
+        u8g2->clearBuffer();
+        u8g2->setCursor(0, 1*CH);
+        u8g2->print(F("NEW configuration"));
+        u8g2->setCursor(0, 2*CH);
+        u8g2->print(F("saved"));
+        u8g2->sendBuffer();
+      }
     }
   }
 
@@ -1711,7 +1784,7 @@ void setup_master() {
   frtosLog.notice(local_config.c_str());
   
   // if here we do not have configuration reboot
-  if (!rmap_config(local_config) == 0) {
+  if (rmap_config(local_config) != 0) {
     frtosLog.error(F("station not configurated"));
     //frtosLog.notice(F("Reset wifi configuration"));
     //wifiManager.resetSettings();
