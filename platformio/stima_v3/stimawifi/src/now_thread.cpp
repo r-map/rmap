@@ -180,12 +180,21 @@ static void OnDataRecv(const esp_now_recv_info_t *esp_now_info, const uint8_t *i
   //		  esp_now_info->src_addr[3], esp_now_info->src_addr[4], esp_now_info->src_addr[5]);
   //nowThread::global_data->logger->notice(F("now Bytes received: %d"),len);
 
+  if (nowThread::global_data == nullptr ||
+      esp_now_info == nullptr || incomingData == nullptr ||
+      len < static_cast<int>(sizeof(uint16_t))) {
+    return;
+  }
+
   // Controlla se è una risposta al Pairing
   uint16_t type;
   memcpy(&type, incomingData, sizeof(type));
   if (type == 1 ) {
     //nowThread::global_data->logger->notice(F("now broadcast ack received"));
     message_pair_crc incomingMessage;
+    if (len != static_cast<int>(sizeof(incomingMessage))) {
+      return;
+    }
     memcpy(&incomingMessage, incomingData, len);
     uint8_t crc = esp_rom_crc8_le(0, (const uint8_t*)&incomingMessage.message,sizeof(incomingMessage.message));
     //nowThread::global_data->logger->notice(F("now computed CRC: %d"),crc);
@@ -263,10 +272,19 @@ static void OnDataRecv(const esp_now_recv_info_t *esp_now_info, const uint8_t *i
   } else if (type == 99) {
 
     message_data_crc incomingMessage;
+    if (len != static_cast<int>(sizeof(incomingMessage))) {
+      return;
+    }
     memcpy(&incomingMessage, incomingData, len);
     uint8_t crc = esp_rom_crc8_le(0, (const uint8_t*)&incomingMessage.message,sizeof(incomingMessage.message));
     if (crc != incomingMessage.crc){
       //nowThread::global_data->logger->error(F("now CRC mismatch"));
+      return;
+    }
+    if (memchr(incomingMessage.message.mqttmessage.topic, '\0',
+               sizeof(incomingMessage.message.mqttmessage.topic)) == nullptr ||
+        memchr(incomingMessage.message.mqttmessage.payload, '\0',
+               sizeof(incomingMessage.message.mqttmessage.payload)) == nullptr) {
       return;
     }
 
