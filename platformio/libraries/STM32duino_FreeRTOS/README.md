@@ -3,7 +3,7 @@
 This is a port of FreeRTOS for STM32 as Arduino libraries.
 
 For more information about FreeRTOS, visit the [FreeRTOS Web Site](http://www.freertos.org/ "FreeRTOS").
-Also, See the very useful [Getting Started](http://www.freertos.org/FreeRTOS-quick-start-guide.html "Quick Start Guide") page.
+Also, See the very useful [Getting Started](https://www.freertos.org/Documentation/01-FreeRTOS-quick-start/01-Beginners-guide/02-Quick-start-guide "Quick Start Guide") page.
 
 This library provides 2 FreeRTOS versions:
  * [9.0.0](http://www.freertos.org/FreeRTOS-V9.html)
