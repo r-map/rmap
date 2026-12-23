@@ -188,7 +188,7 @@ static void OnDataRecv(const esp_now_recv_info_t *esp_now_info, const uint8_t *i
 
  
   int rssi=esp_now_info->rx_ctrl->rssi;
-  frtosLog.notice(F("WiFi signal strength (RSSI): %d dBm"),rssi);
+  //frtosLog.notice(F("WiFi signal strength (RSSI): %d dBm"),rssi);
 
   if (rssi < 0 ) {
     if (nowSatThread::global_data->status->nowsat.rssi != ok && rssi > RSSILIMIT + 5) {
