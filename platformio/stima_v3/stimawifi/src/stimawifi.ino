@@ -1711,7 +1711,7 @@ void setup_master() {
   frtosLog.notice(local_config.c_str());
   
   // if here we do not have configuration reboot
-  if (!rmap_config(local_config) == 0) {
+  if (rmap_config(local_config) != 0) {
     frtosLog.error(F("station not configurated"));
     //frtosLog.notice(F("Reset wifi configuration"));
     //wifiManager.resetSettings();

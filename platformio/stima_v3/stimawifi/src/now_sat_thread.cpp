@@ -192,7 +192,7 @@ static void OnDataRecv(const esp_now_recv_info_t *esp_now_info, const uint8_t *i
 
   if (rssi < 0 ) {
     if (nowSatThread::global_data->status->nowsat.rssi != ok && rssi > RSSILIMIT + 5) {
-      nowSatThread::global_data->status->nowsat.rssi == ok;
+      nowSatThread::global_data->status->nowsat.rssi = ok;
     } else if (nowSatThread::global_data->status->nowsat.rssi != error && rssi < RSSILIMIT -5) {
       nowSatThread::global_data->status->nowsat.rssi = error;
     }
