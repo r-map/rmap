@@ -1248,6 +1248,8 @@ void dbThread::Run() {
       }else{
 	if (doDb(message)){
 	  data->dbqueue->Dequeue(&message, pdMS_TO_TICKS( 0 ));       // all done: dequeue the message
+	}else{
+	  delay(3000);  // delay for the next retry; we can go in infinite loop if sdcard is ok and db is corrupted
 	}
       //threadPublish.mqttDisconnect();
 	if (!sqlite_status) sqlite_status = db_restart();         // try to restart SD card and sqlite
