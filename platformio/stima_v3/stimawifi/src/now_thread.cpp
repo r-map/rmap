@@ -365,7 +365,7 @@ nowThread::nowThread(now_data_t* now_data)
   data->status->now.no_heap_memory=ok;
 
   global_data=data;
-  
+  oldResetpin=true;  
   //Start();
   
 };
@@ -464,6 +464,21 @@ void nowThread::Run() {
 
     delay(1000);
 
+    // manage reset button in hardware (RESET_PIN)
+    // if pressed after power on
+    if(digitalRead(RESET_PIN) == LOW and !oldResetpin){
+      config.paired=false;
+      data->logger->notice(F("nowsat new pairing requested by user"));
+      if (write_local_config()){
+	data->logger->notice(F("now config file written: REBOOT"));
+	delay(1000);
+	ESP.restart();
+      }else{
+	data->logger->error(F("now Error writing config file"));
+      }
+    }
+    oldResetpin=digitalRead(RESET_PIN) == LOW;
+    
     if(have_to_write_config){
       if (write_local_config()){
 	data->logger->notice(F("now config file written"));

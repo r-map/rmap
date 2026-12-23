@@ -70,7 +70,7 @@ private:
   bool nowPublish(mqttMessage_t mqtt_message);
   bool publish_status_summary();
   void set_status_summary();
-  void compute_status_summary();  
+  void compute_status_summary();
 };
 
 #endif

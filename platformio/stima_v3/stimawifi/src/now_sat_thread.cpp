@@ -22,7 +22,8 @@ const uint8_t mio_lmk[16] = {
     0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10
 };
 */
-
+// do not init memory saved on RTC
+//#define RTC_DATA_ATTR RTC_NOINIT_ATTR
 static const uint8_t broadcastAddress[] = {0xFF,0xFF,0xFF,0xFF,0xFF,0xFF};
 static RTC_DATA_ATTR int bootCount;
 static RTC_DATA_ATTR volatile uint8_t error_count;
@@ -546,6 +547,17 @@ void nowSatThread::Begin()
     data->logger->notice(F("nowsat RTC used data: %d bytes on 8192 total"), (unsigned)(end - start));
   }
 
+  // manage reset button in hardware (RESET_PIN)
+  // if pressed after power on
+  if(digitalRead(RESET_PIN) == LOW){
+    data->logger->notice(F("nowsat new pairing requested by user"));
+    if (write_local_config()){
+      data->logger->notice(F("now config file written"));
+    }else{
+      data->logger->error(F("now Error writing config file"));
+    }
+  }
+
   if(read_local_config()){
     if (bootCount == 0 ){
       channel=config.channel;
@@ -818,7 +830,11 @@ void nowSatThread::Run() {
   Serial.flush();
   //
   esp_deep_sleep_start();
-  data->logger->notice(F("nowsat This will never be printed"));    
+  //data->logger->notice(F("nowsat This will never be printed"));
+
+  // reboot if you comment line with deep sleep for debugging
+  //delay(sleeptime*1000);
+  //ESP.restart();
 }
 
 // get one message from publish queue and send it to the queue for DB

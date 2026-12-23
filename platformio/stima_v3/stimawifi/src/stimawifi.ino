@@ -1257,19 +1257,22 @@ void setup_common() {
     setTime(esprtc.getEpoch());
   }
 
-  // manage reset button in hardware (RESET_PIN) or in software (I2C)
-  reset=digitalRead(RESET_PIN) == LOW;
-  if (button.get() == 0)
-  {
-    if (button.BUTTON_A)
-    {
-      //String keyString[] = {"None", "Press", "Long Press", "Double Press", "Hold"};
-      //Serial.print(F("BUTTON A: "));
-      //Serial.println(keyString[button.BUTTON_A]);
-      if (button.BUTTON_A == KEY_VALUE_HOLD) reset=true;
-    }
+  // on power on
+  if(ESP_RST_POWERON == esp_reset_reason()){
+    // manage reset button in hardware (RESET_PIN) or in software (I2C)
+    reset=digitalRead(RESET_PIN) == LOW;
+    if (button.get() == 0)
+      {
+	if (button.BUTTON_A)
+	  {
+	    //String keyString[] = {"None", "Press", "Long Press", "Double Press", "Hold"};
+	    //Serial.print(F("BUTTON A: "));
+	    //Serial.println(keyString[button.BUTTON_A]);
+	    if (button.BUTTON_A == KEY_VALUE_HOLD) reset=true;
+	  }
+      }
   }
-
+    
   if (reset) {
 
     Serial.println(F("Try to reformat SD card."));

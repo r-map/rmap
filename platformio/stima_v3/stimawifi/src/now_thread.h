@@ -57,6 +57,7 @@ protected:
 private:
   void add_broadcast_peer();
   now_data_t* data;
+  bool oldResetpin;
 };
 
 #endif
