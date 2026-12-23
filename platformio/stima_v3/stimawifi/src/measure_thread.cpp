@@ -148,8 +148,8 @@ void measureThread::enqueueMqttMessage(uint8_t i ) {
     if (timeStatus() == timeSet){
       char jsontime[30];
       time_t messagetime;
-      if(data->station->nowsat){
-	// if station type is espnow satellite compute report time as approximation
+      if(data->station->nowsat or (strcmp(data->sensors[i].timerange,"254,0,0") != 0 )){
+	// if station type is espnow satellite or not istantaneus measure compute report time in-phase
 	time_t counter = ((now() + (data->station->sampletime/2)) / data->station->sampletime);
 	messagetime = counter * data->station->sampletime;
       }else{
