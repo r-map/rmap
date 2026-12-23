@@ -843,6 +843,10 @@ int  rmap_config(const String payload){
 	if  (element["model"] == "stations.stationconstantdata"){
 	  if (element["fields"]["active"]){
 	    frtosLog.notice(F("station constant data found!"));
+	    if (station.constantdata_count >= MAX_CONSTANTDATA_COUNT) {
+	      frtosLog.error(F("too many station constant data entries"));
+	      continue;
+	    }
 	    char btable[7];
 	    strncpy (btable, element["fields"]["btable"].as< const char*>(),6);
 	    btable[6]='\0';
